@@ -1,0 +1,1339 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sino de Cinzas — Giovane Wonka</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #14171a;
+      color: #d7dce0;
+      font-family: "Courier New", Courier, monospace;
+    }
+    #game-wrap {
+      position: fixed;
+      inset: 0;
+      background: #8e969c;
+    }
+    canvas#game-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+    .vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle at center, transparent 52%, rgba(12, 15, 18, 0.58) 100%);
+      z-index: 5;
+    }
+    #title-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      background: linear-gradient(180deg, rgba(24, 29, 34, 0.84), rgba(14, 17, 20, 0.92));
+      padding: 24px;
+      text-align: center;
+    }
+    #title-screen.hidden { display: none; }
+    #title-screen h1 {
+      font-size: clamp(28px, 4.5vw, 52px);
+      letter-spacing: 6px;
+      color: #dfe4e8;
+      text-shadow: 0 3px 0 #1b2026;
+    }
+    #title-screen p {
+      max-width: 610px;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #adb6bd;
+    }
+    #btn-start {
+      pointer-events: auto;
+      cursor: pointer;
+      padding: 13px 28px;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: bold;
+      letter-spacing: 3px;
+      color: #101418;
+      background: #cfd6dc;
+      border: 2px solid #59636c;
+      box-shadow: 0 4px 0 #262c32;
+    }
+    #btn-start:hover { background: #e8edf1; }
+    #error-banner {
+      display: none;
+      max-width: 640px;
+      padding: 10px 14px;
+      background: rgba(92, 20, 20, 0.92);
+      border: 1px solid #d97777;
+      color: #ffecec;
+      font-size: 12px;
+      text-align: left;
+      white-space: pre-wrap;
+    }
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 15;
+      display: none;
+    }
+    #hud.active { display: block; }
+    #hud-top {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12px;
+    }
+    .hud-box {
+      background: rgba(18, 22, 26, 0.8);
+      border: 1px solid #59626a;
+      padding: 6px 10px;
+      color: #d6dce0;
+    }
+    #minimap {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 132px;
+      height: 132px;
+      background: rgba(16, 20, 24, 0.8);
+      border: 1px solid #59626a;
+    }
+    #crosshair {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 6px;
+      height: 6px;
+      transform: translate(-50%, -50%);
+      border: 1px solid rgba(230, 236, 240, 0.72);
+    }
+    #prompt {
+      position: absolute;
+      left: 50%;
+      bottom: 92px;
+      transform: translateX(-50%);
+      background: rgba(15, 19, 23, 0.88);
+      border: 1px solid #8a959f;
+      padding: 7px 14px;
+      font-size: 12px;
+      display: none;
+    }
+    #dialogue {
+      position: absolute;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+      width: min(760px, calc(100% - 28px));
+      background: rgba(14, 17, 21, 0.94);
+      border: 2px solid #75808a;
+      padding: 14px 16px;
+      display: none;
+      pointer-events: auto;
+    }
+    #dialogue-name {
+      font-size: 13px;
+      font-weight: bold;
+      color: #e4e9ed;
+      margin-bottom: 6px;
+      letter-spacing: 1px;
+    }
+    #dialogue-text {
+      font-size: 13px;
+      line-height: 1.5;
+      color: #c2cbd2;
+      margin-bottom: 10px;
+    }
+    #dialogue-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .dlg-btn {
+      cursor: pointer;
+      padding: 5px 10px;
+      font-family: inherit;
+      font-size: 12px;
+      background: #272f37;
+      color: #dce2e7;
+      border: 1px solid #707b85;
+    }
+    .dlg-btn:hover { background: #37424d; }
+    #safe-input {
+      width: 90px;
+      padding: 5px 8px;
+      font-family: inherit;
+      font-size: 13px;
+      background: #101418;
+      color: #e6ecf0;
+      border: 1px solid #7b8690;
+    }
+    #journal {
+      position: fixed;
+      inset: 50% auto auto 50%;
+      transform: translate(-50%, -50%);
+      width: min(560px, calc(100% - 32px));
+      max-height: 76vh;
+      overflow-y: auto;
+      background: rgba(14, 17, 21, 0.96);
+      border: 2px solid #75808a;
+      padding: 16px;
+      z-index: 30;
+      display: none;
+      pointer-events: auto;
+      font-size: 12px;
+      line-height: 1.55;
+    }
+    #journal h2 { font-size: 15px; margin-bottom: 8px; letter-spacing: 2px; }
+    #journal h3 { font-size: 12px; margin: 10px 0 4px; color: #9ea9b3; }
+    #journal ul { padding-left: 18px; }
+    #controls-hint {
+      position: absolute;
+      left: 12px;
+      bottom: 12px;
+      background: rgba(16, 20, 24, 0.72);
+      border: 1px solid #4e575f;
+      padding: 5px 9px;
+      font-size: 11px;
+      color: #b7c0c7;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrap">
+    <canvas id="game-canvas"></canvas>
+  </div>
+  <div class="vignette"></div>
+
+  <div id="title-screen">
+    <h1>SINO DE CINZAS</h1>
+    <p>
+      Você controla <strong>Giovane Wonka</strong> em uma vila enevoada com 8 construções entráveis,
+      os moradores Delte, Lunari, Hadummi, Seiker(Sandra belíssima) e Michs, a barraca
+      <strong>Drih lanches</strong>, 2 enigmas e 6 registros perdidos.
+    </p>
+    <button id="btn-start" type="button">ENTRAR NA CIDADE</button>
+    <div id="error-banner"></div>
+  </div>
+
+  <div id="hud">
+    <div id="hud-top">
+      <div class="hud-box" id="stat-player">Giovane Wonka</div>
+      <div class="hud-box" id="stat-money">R$ 50</div>
+      <div class="hud-box" id="stat-burgers">Hambúrgueres: 0</div>
+      <div class="hud-box" id="stat-fuses">Fusíveis: 0/3</div>
+      <div class="hud-box" id="stat-collect">Coleção: 0/6</div>
+      <div class="hud-box" id="stat-puzzles">Puzzles: 0/2</div>
+      <div class="hud-box" id="stat-cam">Câmera: 3ª</div>
+    </div>
+    <canvas id="minimap" width="132" height="132"></canvas>
+    <div id="crosshair"></div>
+    <div id="prompt"></div>
+    <div id="dialogue">
+      <div id="dialogue-name"></div>
+      <div id="dialogue-text"></div>
+      <div id="dialogue-actions"></div>
+    </div>
+    <div id="controls-hint">WASD: Andar | Shift: Correr | Setas/Mouse: Olhar | E: Interagir | F: Lanterna | V: Câmera | J: Diário</div>
+  </div>
+
+  <div id="journal">
+    <h2>DIÁRIO DE GIOVANE WONKA</h2>
+    <h3>Pistas dos Moradores</h3>
+    <ul id="journal-clues"></ul>
+    <h3>Registros Coletados</h3>
+    <ul id="journal-collect"></ul>
+    <h3>Estado dos Puzzles</h3>
+    <ul id="journal-puzzles"></ul>
+    <div style="margin-top:12px;">
+      <button class="dlg-btn" id="btn-close-journal" type="button">Fechar (J)</button>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      const titleScreen = document.getElementById("title-screen");
+      const btnStart = document.getElementById("btn-start");
+      const errorBanner = document.getElementById("error-banner");
+      const hud = document.getElementById("hud");
+      const canvas = document.getElementById("game-canvas");
+      const minimap = document.getElementById("minimap");
+      const mctx = minimap.getContext("2d");
+      const promptEl = document.getElementById("prompt");
+      const dlgEl = document.getElementById("dialogue");
+      const dlgName = document.getElementById("dialogue-name");
+      const dlgText = document.getElementById("dialogue-text");
+      const dlgActions = document.getElementById("dialogue-actions");
+      const journalEl = document.getElementById("journal");
+
+      function showError(msg) {
+        errorBanner.style.display = "block";
+        errorBanner.textContent = String(msg);
+      }
+
+      if (typeof THREE === "undefined") {
+        showError("Three.js não carregou (verifique sua conexão com a internet ao abrir este HTML).");
+        return;
+      }
+
+      const INTERNAL_W = 480;
+      const INTERNAL_H = 320;
+      let renderer;
+      try {
+        renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "default" });
+      } catch (err) {
+        showError("Falha ao inicializar WebGL: " + err.message);
+        return;
+      }
+      renderer.setSize(INTERNAL_W, INTERNAL_H, false);
+      renderer.setPixelRatio(1);
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 0.96;
+
+      const scene = new THREE.Scene();
+      const FOG_COLOR = 0x8e969c;
+      scene.background = new THREE.Color(FOG_COLOR);
+      scene.fog = new THREE.FogExp2(FOG_COLOR, 0.034);
+
+      const camera = new THREE.PerspectiveCamera(64, INTERNAL_W / INTERNAL_H, 0.1, 140);
+
+      const hemi = new THREE.HemisphereLight(0xa7b0b8, 0x3b403c, 0.95);
+      scene.add(hemi);
+      const dirLight = new THREE.DirectionalLight(0xc2cbd2, 0.72);
+      dirLight.position.set(26, 44, 18);
+      scene.add(dirLight);
+
+      const flashlight = new THREE.SpotLight(0xffe9be, 2.2, 24, Math.PI / 5.2, 0.55, 1.4);
+      flashlight.visible = true;
+      scene.add(flashlight);
+      scene.add(flashlight.target);
+
+      function terrainHeight(x, z) {
+        const hillChurch = Math.exp(-((x - 0) * (x - 0) + (z + 28) * (z + 28)) / 420) * 1.65;
+        const gentle = Math.sin(x * 0.045) * Math.cos(z * 0.045) * 0.35;
+        return hillChurch + gentle;
+      }
+
+      // Cria placa de nome pixelada flutuante (Sprite) acima de personagens e da barraca
+      function makeNameSprite(text, bgColor = "rgba(16, 20, 24, 0.86)", textColor = "#f0f4f8", scaleW = 2.5) {
+        const c = document.createElement("canvas");
+        c.width = 512;
+        c.height = 96;
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = bgColor;
+        ctx.fillRect(10, 14, c.width - 20, c.height - 28);
+        ctx.strokeStyle = "#8a959f";
+        ctx.lineWidth = 4;
+        ctx.strokeRect(10, 14, c.width - 20, c.height - 28);
+        ctx.fillStyle = textColor;
+        ctx.font = "bold 34px 'Courier New', monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        let fontSize = 34;
+        while (ctx.measureText(text).width > c.width - 48 && fontSize > 18) {
+          fontSize -= 2;
+          ctx.font = `bold ${fontSize}px 'Courier New', monospace`;
+        }
+        ctx.fillText(text, c.width / 2, c.height / 2 + 1);
+        const tex = new THREE.CanvasTexture(c);
+        tex.magFilter = THREE.NearestFilter;
+        tex.minFilter = THREE.NearestFilter;
+        tex.colorSpace = THREE.SRGBColorSpace;
+        const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+        const sprite = new THREE.Sprite(mat);
+        sprite.scale.set(scaleW, scaleW * (96 / 512), 1);
+        sprite.renderOrder = 10;
+        return sprite;
+      }
+
+      function makeTexture(type, baseHex, altHex, size = 64) {
+        const c = document.createElement("canvas");
+        c.width = size;
+        c.height = size;
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = baseHex;
+        ctx.fillRect(0, 0, size, size);
+
+        let seed = type.length * 1337 + baseHex.charCodeAt(1) * 31;
+        const rand = () => {
+          seed = (seed * 16807) % 2147483647;
+          return (seed - 1) / 2147483646;
+        };
+
+        if (type === "wood") {
+          for (let y = 0; y < size; y += 8) {
+            ctx.fillStyle = y % 16 === 0 ? altHex : baseHex;
+            ctx.fillRect(0, y, size, 7);
+            ctx.fillStyle = "rgba(18,20,20,0.48)";
+            ctx.fillRect(0, y + 7, size, 1);
+          }
+          for (let i = 0; i < 190; i++) {
+            ctx.fillStyle = rand() > 0.5 ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.12)";
+            ctx.fillRect(Math.floor(rand() * size), Math.floor(rand() * size), 5, 1);
+          }
+        } else if (type === "stone") {
+          for (let y = 0; y < size; y += 10) {
+            const off = (y / 10) % 2 === 0 ? 0 : 8;
+            for (let x = -8; x < size; x += 16) {
+              ctx.fillStyle = rand() > 0.4 ? baseHex : altHex;
+              ctx.fillRect(x + off, y, 15, 9);
+              ctx.fillStyle = "rgba(20,24,22,0.45)";
+              ctx.fillRect(x + off, y + 9, 16, 1);
+            }
+          }
+        } else if (type === "roof") {
+          for (let y = 0; y < size; y += 6) {
+            ctx.fillStyle = y % 12 === 0 ? baseHex : altHex;
+            ctx.fillRect(0, y, size, 5);
+            ctx.fillStyle = "rgba(15,18,20,0.42)";
+            ctx.fillRect(0, y + 5, size, 1);
+          }
+        } else if (type === "door") {
+          ctx.fillStyle = baseHex;
+          ctx.fillRect(0, 0, size, size);
+          ctx.strokeStyle = altHex;
+          ctx.lineWidth = 4;
+          ctx.strokeRect(6, 6, size - 12, size - 12);
+          ctx.strokeRect(12, 12, size - 24, size / 2 - 14);
+          ctx.strokeRect(12, size / 2 + 2, size - 24, size / 2 - 14);
+        } else if (type === "tuft") {
+          ctx.clearRect(0, 0, size, size);
+          const blades = 9;
+          for (let i = 0; i < blades; i++) {
+            const bx = size * 0.5 + (i - 4) * 4.2;
+            const lean = (i - 4) * 2.4;
+            const h = size * (0.48 + (i % 3) * 0.16);
+            ctx.fillStyle = i % 2 === 0 ? baseHex : altHex;
+            ctx.beginPath();
+            ctx.moveTo(bx - 3, size);
+            ctx.lineTo(bx + lean, size - h);
+            ctx.lineTo(bx + 3, size);
+            ctx.closePath();
+            ctx.fill();
+          }
+        } else {
+          for (let i = 0; i < 420; i++) {
+            ctx.fillStyle = rand() > 0.5 ? altHex : "rgba(22,24,22,0.18)";
+            ctx.fillRect(Math.floor(rand() * size), Math.floor(rand() * size), 3, 3);
+          }
+        }
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.magFilter = THREE.NearestFilter;
+        tex.minFilter = THREE.NearestFilter;
+        tex.wrapS = type === "tuft" ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
+        tex.wrapT = type === "tuft" ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      }
+
+      const texGround = makeTexture("ground", "#6f7268", "#595d54", 128);
+      texGround.repeat.set(34, 34);
+      const texWoodDark = makeTexture("wood", "#4c4a45", "#3d3b37", 64);
+      const texWoodMid = makeTexture("wood", "#5e5a52", "#4a4740", 64);
+      const texStone = makeTexture("stone", "#676c6e", "#53585a", 64);
+      const texRoof = makeTexture("roof", "#52585c", "#42474b", 64);
+      const texDoor = makeTexture("door", "#686c6e", "#3f4345", 64);
+      const texTuft = makeTexture("tuft", "#4a5a34", "#627345", 64);
+
+      const matGround = new THREE.MeshStandardMaterial({
+        map: texGround,
+        bumpMap: texGround,
+        bumpScale: 0.08,
+        roughness: 0.96,
+      });
+
+      const groundGeo = new THREE.PlaneGeometry(180, 180, 72, 72);
+      groundGeo.rotateX(-Math.PI / 2);
+      const gPos = groundGeo.attributes.position;
+      for (let i = 0; i < gPos.count; i++) {
+        gPos.setY(i, terrainHeight(gPos.getX(i), gPos.getZ(i)));
+      }
+      groundGeo.computeVertexNormals();
+      const ground = new THREE.Mesh(groundGeo, matGround);
+      scene.add(ground);
+
+      const wallBoxes = [];
+      const doors = [];
+      const interactables = [];
+
+      function addWallBox(cx, cz, sx, sz) {
+        wallBoxes.push({
+          minX: cx - sx * 0.5,
+          maxX: cx + sx * 0.5,
+          minZ: cz - sz * 0.5,
+          maxZ: cz + sz * 0.5,
+        });
+      }
+
+      function buildEnterableHouse(cfg) {
+        const { name, x, z, w, d, h, rotY, wallTex, isChurch } = cfg;
+        const baseY = terrainHeight(x, z);
+        const group = new THREE.Group();
+        group.position.set(x, baseY, z);
+        group.rotation.y = rotY;
+        scene.add(group);
+
+        const wallMat = new THREE.MeshStandardMaterial({
+          map: wallTex,
+          bumpMap: wallTex,
+          bumpScale: 0.06,
+          roughness: 0.92,
+          side: THREE.DoubleSide,
+        });
+        const roofMat = new THREE.MeshStandardMaterial({
+          map: texRoof,
+          bumpMap: texRoof,
+          bumpScale: 0.06,
+          roughness: 0.9,
+          side: THREE.DoubleSide,
+        });
+        const doorMat = new THREE.MeshStandardMaterial({
+          map: texDoor,
+          bumpMap: texDoor,
+          bumpScale: 0.04,
+          roughness: 0.88,
+        });
+        const furnMat = new THREE.MeshStandardMaterial({
+          map: texWoodMid,
+          roughness: 0.9,
+        });
+
+        const t = 0.28;
+        const doorW = 1.65;
+        const doorH = 2.35;
+
+        const floor = new THREE.Mesh(new THREE.BoxGeometry(w, 0.16, d), furnMat);
+        floor.position.set(0, 0.08, 0);
+        group.add(floor);
+
+        const back = new THREE.Mesh(new THREE.BoxGeometry(w, h, t), wallMat);
+        back.position.set(0, h / 2, -d / 2);
+        group.add(back);
+
+        const left = new THREE.Mesh(new THREE.BoxGeometry(t, h, d), wallMat);
+        left.position.set(-w / 2, h / 2, 0);
+        group.add(left);
+
+        const right = new THREE.Mesh(new THREE.BoxGeometry(t, h, d), wallMat);
+        right.position.set(w / 2, h / 2, 0);
+        group.add(right);
+
+        const sideW = (w - doorW) * 0.5;
+        const frontL = new THREE.Mesh(new THREE.BoxGeometry(sideW, h, t), wallMat);
+        frontL.position.set(-doorW * 0.5 - sideW * 0.5, h / 2, d / 2);
+        group.add(frontL);
+
+        const frontR = new THREE.Mesh(new THREE.BoxGeometry(sideW, h, t), wallMat);
+        frontR.position.set(doorW * 0.5 + sideW * 0.5, h / 2, d / 2);
+        group.add(frontR);
+
+        const lintelH = Math.max(0.4, h - doorH);
+        const lintel = new THREE.Mesh(new THREE.BoxGeometry(doorW, lintelH, t), wallMat);
+        lintel.position.set(0, doorH + lintelH * 0.5, d / 2);
+        group.add(lintel);
+
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.76, isChurch ? 2.8 : 2.0, 4), roofMat);
+        roof.rotation.y = Math.PI / 4;
+        roof.scale.set(w / Math.max(w, d), 1, d / Math.max(w, d));
+        roof.position.set(0, h + (isChurch ? 1.35 : 0.95), 0);
+        group.add(roof);
+
+        if (isChurch) {
+          const t1 = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.2, 4.2), wallMat);
+          t1.position.set(0, h + 1.5, d * 0.24);
+          group.add(t1);
+
+          const skirt = new THREE.Mesh(new THREE.ConeGeometry(3.4, 1.35, 4), roofMat);
+          skirt.rotation.y = Math.PI / 4;
+          skirt.position.set(0, h + 3.55, d * 0.24);
+          group.add(skirt);
+
+          const t2 = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.2, 2.8), wallMat);
+          t2.position.set(0, h + 4.9, d * 0.24);
+          group.add(t2);
+
+          const cap = new THREE.Mesh(new THREE.ConeGeometry(2.35, 1.45, 4), roofMat);
+          cap.rotation.y = Math.PI / 4;
+          cap.position.set(0, h + 6.65, d * 0.24);
+          group.add(cap);
+
+          const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.15, 0.18), roofMat);
+          crossV.position.set(0, h + 7.75, d * 0.24);
+          group.add(crossV);
+
+          const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.16, 0.16), roofMat);
+          crossH.position.set(0, h + 7.92, d * 0.24);
+          group.add(crossH);
+        }
+
+        const pivot = new THREE.Group();
+        pivot.position.set(-doorW * 0.5, 0.16, d / 2);
+        const doorMesh = new THREE.Mesh(new THREE.BoxGeometry(doorW - 0.08, doorH - 0.08, 0.12), doorMat);
+        doorMesh.position.set((doorW - 0.08) * 0.5, (doorH - 0.08) * 0.5, 0);
+        pivot.add(doorMesh);
+        group.add(pivot);
+
+        const doorWorld = new THREE.Vector3(0, 1.2, d / 2).applyAxisAngle(new THREE.Vector3(0, 1, 0), rotY).add(group.position);
+        const doorState = {
+          kind: "door",
+          label: `Porta — ${name}`,
+          pivot,
+          open: false,
+          angle: 0,
+          pos: doorWorld,
+        };
+        doors.push(doorState);
+        interactables.push(doorState);
+
+        const table = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.12, 1.0), furnMat);
+        table.position.set(-w * 0.22, 0.92, -d * 0.16);
+        group.add(table);
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.78, 0.22), furnMat);
+        leg.position.set(-w * 0.22, 0.5, -d * 0.16);
+        group.add(leg);
+
+        const shelf = new THREE.Mesh(new THREE.BoxGeometry(0.55, 2.0, 1.8), furnMat);
+        shelf.position.set(w * 0.34, 1.15, -d * 0.22);
+        group.add(shelf);
+
+        const insideLight = new THREE.PointLight(0xffdca0, 1.1, 10, 1.8);
+        insideLight.position.set(0, h - 0.5, 0);
+        group.add(insideLight);
+
+        const cos = Math.cos(rotY);
+        const sin = Math.sin(rotY);
+        const toWorld = (lx, lz) => ({ x: x + lx * cos + lz * sin, z: z - lx * sin + lz * cos });
+        const b = toWorld(0, -d / 2);
+        addWallBox(b.x, b.z, Math.abs(cos) * w + Math.abs(sin) * t, Math.abs(sin) * w + Math.abs(cos) * t);
+        const l = toWorld(-w / 2, 0);
+        addWallBox(l.x, l.z, Math.abs(cos) * t + Math.abs(sin) * d, Math.abs(sin) * t + Math.abs(cos) * d);
+        const r = toWorld(w / 2, 0);
+        addWallBox(r.x, r.z, Math.abs(cos) * t + Math.abs(sin) * d, Math.abs(sin) * t + Math.abs(cos) * d);
+      }
+
+      const buildings = [
+        { name: "Igreja de São Judas", x: 0, z: -28, w: 9.6, d: 13.5, h: 4.4, rotY: 0, wallTex: texStone, isChurch: true },
+        { name: "Casa do Vigário", x: -13, z: -8, w: 7.4, d: 6.2, h: 3.4, rotY: 0.48, wallTex: texWoodDark },
+        { name: "Armazém Velho", x: 13, z: -9, w: 8.2, d: 6.4, h: 3.5, rotY: -0.42, wallTex: texWoodMid },
+        { name: "Farmácia Central", x: -24, z: 12, w: 8.4, d: 6.8, h: 3.6, rotY: 0.15, wallTex: texStone },
+        { name: "Delegacia", x: 24, z: 12, w: 8.8, d: 7.0, h: 3.7, rotY: -0.2, wallTex: texStone },
+        { name: "Posto da Estrada", x: -18, z: 34, w: 8.0, d: 6.2, h: 3.4, rotY: 0.08, wallTex: texWoodDark },
+        { name: "Casa da Encosta", x: 18, z: 35, w: 7.2, d: 6.4, h: 3.3, rotY: -0.35, wallTex: texWoodMid },
+        { name: "Capela do Cemitério", x: -38, z: -24, w: 7.0, d: 8.0, h: 3.8, rotY: 0.65, wallTex: texStone },
+      ];
+      buildings.forEach(buildEnterableHouse);
+
+      // Barraca de hambúrgueres: Drih lanches
+      const stallX = 6.2;
+      const stallZ = -2.2;
+      const stallY = terrainHeight(stallX, stallZ);
+      const stallGroup = new THREE.Group();
+      stallGroup.position.set(stallX, stallY, stallZ);
+      scene.add(stallGroup);
+
+      const counterMat = new THREE.MeshStandardMaterial({ map: texWoodMid, roughness: 0.88 });
+      const awningMat = new THREE.MeshStandardMaterial({ color: 0x8f2924, roughness: 0.85 });
+      const grillMat = new THREE.MeshStandardMaterial({ color: 0x2c3034, roughness: 0.6 });
+
+      const counter = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.05, 1.4), counterMat);
+      counter.position.set(0, 0.525, 0);
+      stallGroup.add(counter);
+
+      const grill = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.14, 0.7), grillMat);
+      grill.position.set(-0.6, 1.12, -0.1);
+      stallGroup.add(grill);
+
+      // Hambúrguer decorativo em cima do balcão
+      const bunMat = new THREE.MeshStandardMaterial({ color: 0xc88d42, roughness: 0.85 });
+      const pattyMat = new THREE.MeshStandardMaterial({ color: 0x472818, roughness: 0.9 });
+      const burgerDisplay = new THREE.Group();
+      burgerDisplay.position.set(0.75, 1.14, 0.25);
+      const bunB = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.08, 8), bunMat);
+      const patty = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.06, 8), pattyMat);
+      patty.position.y = 0.07;
+      const bunT = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.09, 8), bunMat);
+      bunT.position.y = 0.14;
+      burgerDisplay.add(bunB, patty, bunT);
+      stallGroup.add(burgerDisplay);
+
+      for (const px of [-1.55, 1.55]) {
+        for (const pz of [-0.58, 0.58]) {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.35, 0.12), counterMat);
+          post.position.set(px, 1.18, pz);
+          stallGroup.add(post);
+        }
+      }
+      const awning = new THREE.Mesh(new THREE.BoxGeometry(3.75, 0.2, 1.85), awningMat);
+      awning.position.set(0, 2.42, 0);
+      awning.rotation.x = 0.14;
+      stallGroup.add(awning);
+
+      const stallLight = new THREE.PointLight(0xffcf87, 1.5, 9, 1.7);
+      stallLight.position.set(0, 2.0, 0.4);
+      stallGroup.add(stallLight);
+
+      const stallSign = makeNameSprite("Drih lanches", "rgba(92, 22, 18, 0.92)", "#ffe9c2", 2.9);
+      stallSign.position.set(0, 3.05, 0);
+      stallGroup.add(stallSign);
+
+      addWallBox(stallX, stallZ, 3.4, 1.4);
+      interactables.push({
+        kind: "burger_stall",
+        label: "Drih lanches — Comprar hambúrguer",
+        pos: new THREE.Vector3(stallX, stallY + 1.0, stallZ + 0.8),
+      });
+
+      // Vegetação recortada (alphaTest)
+      const tuftMat = new THREE.MeshStandardMaterial({
+        map: texTuft,
+        alphaTest: 0.45,
+        side: THREE.DoubleSide,
+        roughness: 1.0,
+      });
+      for (let i = 0; i < 160; i++) {
+        const ang = i * 2.39996;
+        const rad = 4 + (i % 45) * 1.45;
+        const tx = Math.cos(ang) * rad;
+        const tz = Math.sin(ang) * rad - 4;
+        const ty = terrainHeight(tx, tz);
+        const tuft = new THREE.Group();
+        tuft.position.set(tx, ty + 0.34, tz);
+        const p1 = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.72), tuftMat);
+        const p2 = p1.clone();
+        p2.rotation.y = Math.PI / 2;
+        tuft.add(p1, p2);
+        scene.add(tuft);
+      }
+
+      // Árvores retorcidas
+      const trunkMat = new THREE.MeshStandardMaterial({ map: texWoodDark, roughness: 0.96 });
+      const treeCoords = [
+        [8.5, -24], [-11, -26], [19, -22], [-28, -4], [30, -6],
+        [-32, 24], [33, 24], [-8, 42], [12, 46], [-44, -10],
+      ];
+      treeCoords.forEach(([tx, tz], idx) => {
+        const g = new THREE.Group();
+        g.position.set(tx, terrainHeight(tx, tz), tz);
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.38, 6.2, 5), trunkMat);
+        trunk.position.y = 3.0;
+        trunk.rotation.z = idx % 2 === 0 ? 0.14 : -0.12;
+        g.add(trunk);
+        for (let b = 0; b < 4; b++) {
+          const leaf = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 2.2), tuftMat);
+          leaf.position.set(Math.cos(b * 1.6) * 0.9, 4.4 + b * 0.55, Math.sin(b * 1.6) * 0.9);
+          leaf.rotation.y = b * 0.8;
+          g.add(leaf);
+        }
+        scene.add(g);
+        addWallBox(tx, tz, 0.75, 0.75);
+      });
+
+      // Os 5 NPCs pedidos com nome em cima da cabeça e falas específicas
+      const npcs = [];
+      const npcDefs = [
+        {
+          name: "Delte",
+          x: -4.2,
+          z: -3.5,
+          color: 0x3b3542,
+          clue: "Tô com barriguinha mole hoje, só pensando no brownie da dona xepa...",
+          patrol: [[-4.2, -3.5], [1.2, -6.5], [-3.8, -9.5]],
+        },
+        {
+          name: "Lunari",
+          x: 2.5,
+          z: -11.5,
+          color: 0x2f435c,
+          clue: "Você já reparou como o Aphelios e o Sett combinam até no meio dessa neblina?",
+          patrol: [[2.5, -11.5], [6.5, -12.5], [3.5, -7.5]],
+        },
+        {
+          name: "Hadummi",
+          x: -11,
+          z: 14,
+          color: 0x5c3631,
+          clue: "Essa falta de luz em Queluz tá demais! Mesmo no escuro eu amo comer bacalhau a porra portuguesa.",
+          patrol: [[-11, 14], [-5, 16], [-11, 9]],
+        },
+        {
+          name: "Seiker(Sandra belíssima)",
+          x: 11,
+          z: 5.5,
+          color: 0x5c2e4e,
+          clue: "CANTA SEU CPF",
+          patrol: [[11, 5.5], [15, 8.5], [10, 11.5]],
+        },
+        {
+          name: "Michs",
+          x: -14,
+          z: -16,
+          color: 0x3a4236,
+          clue: "Eu tava ouvindo Camila Cabello enquanto jogava Donkey Kong antes da neblina baixar.",
+          patrol: [[-14, -16], [-9, -15], [-13, -11]],
+        },
+      ];
+
+      npcDefs.forEach((def) => {
+        const g = new THREE.Group();
+        const bodyMat = new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.9 });
+        const skinMat = new THREE.MeshStandardMaterial({ color: 0xb79f8b, roughness: 0.9 });
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.0, 0.36), bodyMat);
+        body.position.y = 1.05;
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.38, 0.38), skinMat);
+        head.position.y = 1.78;
+        const legs = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.65, 0.3), trunkMat);
+        legs.position.y = 0.33;
+        g.add(legs, body, head);
+
+        const labelSprite = makeNameSprite(def.name, "rgba(16, 20, 24, 0.88)", "#f0f4f8", 2.75);
+        labelSprite.position.set(0, 2.38, 0);
+        g.add(labelSprite);
+
+        g.position.set(def.x, terrainHeight(def.x, def.z), def.z);
+        scene.add(g);
+
+        const npcObj = {
+          kind: "npc",
+          label: `Falar com ${def.name}`,
+          name: def.name,
+          clue: def.clue,
+          group: g,
+          pos: g.position,
+          radius: 0.58,
+          patrol: def.patrol,
+          wp: 0,
+          talking: false,
+          resumeTimer: 0,
+        };
+        npcs.push(npcObj);
+        interactables.push(npcObj);
+      });
+
+      // Modelo 3D do protagonista: Giovane Wonka (careca com cartola do Willy Wonka)
+      const playerGroup = new THREE.Group();
+      const wonkaCoatMat = new THREE.MeshStandardMaterial({ color: 0x4c1d57, roughness: 0.85 });
+      const wonkaVestMat = new THREE.MeshStandardMaterial({ color: 0xb58d3d, roughness: 0.85 });
+      const baldSkinMat = new THREE.MeshStandardMaterial({ color: 0xd9b79c, roughness: 0.62 });
+      const hatMat = new THREE.MeshStandardMaterial({ color: 0x3a1c14, roughness: 0.82 });
+      const hatBandMat = new THREE.MeshStandardMaterial({ color: 0x8d2b6b, roughness: 0.7 });
+
+      const pLegs = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.68, 0.28), trunkMat);
+      pLegs.position.y = 0.34;
+      const pCoat = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.98, 0.36), wonkaCoatMat);
+      pCoat.position.y = 1.06;
+      const pVest = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.72, 0.39), wonkaVestMat);
+      pVest.position.y = 1.08;
+      // Cabeça careca arredondada
+      const pHead = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), baldSkinMat);
+      pHead.position.y = 1.76;
+      // Cartola clássica do Willy Wonka
+      const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.05, 10), hatMat);
+      hatBrim.position.y = 1.94;
+      const hatBand = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.22, 0.1, 10), hatBandMat);
+      hatBand.position.y = 2.01;
+      const hatCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.22, 0.38, 10), hatMat);
+      hatCrown.position.y = 2.22;
+      const pName = makeNameSprite("Giovane Wonka", "rgba(62, 22, 72, 0.9)", "#ffe6b3", 2.4);
+      pName.position.y = 2.72;
+      playerGroup.add(pLegs, pCoat, pVest, pHead, hatBrim, hatBand, hatCrown, pName);
+      scene.add(playerGroup);
+
+      // Estado do jogo (começa em 3ª pessoa para já ver Giovane Wonka careca de cartola)
+      const state = {
+        started: false,
+        money: 50,
+        burgers: 0,
+        fuses: 0,
+        collected: 0,
+        puzzlesSolved: 0,
+        fuseBoxDone: false,
+        safeDone: false,
+        thirdPerson: true,
+        clues: [],
+        collectedNames: [],
+        activeNpc: null,
+      };
+
+      const fuseCoords = [
+        [2.8, -19.5, "Fusível da Igreja"],
+        [10.2, -5.5, "Fusível do Armazém"],
+        [-14.5, 29.5, "Fusível do Posto"],
+      ];
+      fuseCoords.forEach(([fx, fz, label]) => {
+        const mesh = new THREE.Mesh(
+          new THREE.BoxGeometry(0.34, 0.22, 0.22),
+          new THREE.MeshStandardMaterial({ color: 0xd9a74a, emissive: 0x553908 })
+        );
+        mesh.position.set(fx, terrainHeight(fx, fz) + 0.32, fz);
+        scene.add(mesh);
+        interactables.push({ kind: "fuse", label: `Pegar ${label}`, name: label, mesh, pos: mesh.position, done: false });
+      });
+
+      const fuseBox = new THREE.Mesh(
+        new THREE.BoxGeometry(0.85, 1.15, 0.45),
+        new THREE.MeshStandardMaterial({ color: 0x5c6469, roughness: 0.85 })
+      );
+      fuseBox.position.set(6.5, terrainHeight(6.5, -16) + 0.65, -16);
+      scene.add(fuseBox);
+      interactables.push({ kind: "fusebox", label: "Caixa de Força da Praça", pos: fuseBox.position });
+
+      const safeMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.95, 1.0, 0.75),
+        new THREE.MeshStandardMaterial({ color: 0x454c52, roughness: 0.75 })
+      );
+      safeMesh.position.set(22.2, terrainHeight(22.2, 11.2) + 0.66, 11.2);
+      scene.add(safeMesh);
+      interactables.push({ kind: "safe", label: "Cofre da Delegacia (4 dígitos)", pos: safeMesh.position });
+
+      const collectCoords = [
+        [0, -29.5, "Registro 01 — Ata do Sino"],
+        [-12.5, -8.5, "Registro 02 — Carta Rasgada"],
+        [12.5, -9.2, "Registro 03 — Nota do Armazém"],
+        [-23.5, 11.6, "Registro 04 — Receita Antiga"],
+        [-17.8, 33.8, "Registro 05 — Recibo da Estrada"],
+        [-37.5, -24.2, "Registro 06 — Lista da Capela"],
+      ];
+      collectCoords.forEach(([cx, cz, label]) => {
+        const mesh = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.28, 0),
+          new THREE.MeshStandardMaterial({ color: 0x67b8ae, emissive: 0x16423d })
+        );
+        mesh.position.set(cx, terrainHeight(cx, cz) + 1.05, cz);
+        scene.add(mesh);
+        interactables.push({ kind: "collect", label: `Coletar ${label}`, name: label, mesh, pos: mesh.position, done: false });
+      });
+
+      let audioCtx = null;
+      function playTone(freq, dur, type = "triangle", gainVal = 0.06) {
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.value = freq;
+          g.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+          osc.connect(g);
+          g.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + dur);
+        } catch (_) {}
+      }
+
+      const player = {
+        pos: new THREE.Vector3(0, terrainHeight(0, 4) + 1.65, 4),
+        yaw: 0,
+        pitch: -0.02,
+        radius: 0.48,
+      };
+      const keys = new Set();
+
+      function updateHud() {
+        document.getElementById("stat-money").textContent = `R$ ${state.money}`;
+        document.getElementById("stat-burgers").textContent = `Hambúrgueres: ${state.burgers}`;
+        document.getElementById("stat-fuses").textContent = `Fusíveis: ${state.fuses}/3`;
+        document.getElementById("stat-collect").textContent = `Coleção: ${state.collected}/6`;
+        document.getElementById("stat-puzzles").textContent = `Puzzles: ${state.puzzlesSolved}/2`;
+        document.getElementById("stat-cam").textContent = `Câmera: ${state.thirdPerson ? "3ª" : "1ª"}`;
+      }
+
+      function closeDialogue() {
+        dlgEl.style.display = "none";
+        if (state.activeNpc) {
+          state.activeNpc.talking = false;
+          state.activeNpc.resumeTimer = 1.2;
+          state.activeNpc = null;
+        }
+      }
+
+      function openDialogue(name, text, extraBuilder) {
+        dlgName.textContent = name;
+        dlgText.textContent = text;
+        dlgActions.innerHTML = "";
+        if (extraBuilder) extraBuilder(dlgActions);
+        const btn = document.createElement("button");
+        btn.className = "dlg-btn";
+        btn.type = "button";
+        btn.textContent = "Fechar (E / Esc)";
+        btn.addEventListener("click", closeDialogue);
+        dlgActions.appendChild(btn);
+        dlgEl.style.display = "block";
+      }
+
+      function toggleJournal() {
+        const open = journalEl.style.display === "block";
+        if (open) {
+          journalEl.style.display = "none";
+          return;
+        }
+        const cluesUl = document.getElementById("journal-clues");
+        cluesUl.innerHTML = state.clues.length
+          ? state.clues.map((c) => `<li>${c}</li>`).join("")
+          : "<li>Nenhuma pista registrada ainda.</li>";
+        const colUl = document.getElementById("journal-collect");
+        colUl.innerHTML = state.collectedNames.length
+          ? state.collectedNames.map((c) => `<li>${c}</li>`).join("")
+          : "<li>Nenhum registro coletado ainda.</li>";
+        const puzUl = document.getElementById("journal-puzzles");
+        puzUl.innerHTML = [
+          `<li>Caixa de Força da Praça: ${state.fuseBoxDone ? "Religada" : "Desligada (" + state.fuses + "/3 fusíveis)"}</li>`,
+          `<li>Cofre da Delegacia: ${state.safeDone ? "Aberto" : "Trancado"}</li>`,
+        ].join("");
+        journalEl.style.display = "block";
+      }
+      document.getElementById("btn-close-journal").addEventListener("click", toggleJournal);
+
+      function findNearest() {
+        let best = null;
+        let bestDist = 3.4;
+        for (const it of interactables) {
+          if (it.done) continue;
+          const dx = it.pos.x - player.pos.x;
+          const dz = it.pos.z - player.pos.z;
+          const d = Math.hypot(dx, dz);
+          if (d < bestDist) {
+            bestDist = d;
+            best = it;
+          }
+        }
+        return best;
+      }
+
+      function interact() {
+        if (dlgEl.style.display === "block") {
+          closeDialogue();
+          return;
+        }
+        const it = findNearest();
+        if (!it) return;
+
+        if (it.kind === "door") {
+          it.open = !it.open;
+          playTone(it.open ? 120 : 95, 0.28, "sawtooth", 0.045);
+        } else if (it.kind === "burger_stall") {
+          const menu = [
+            { label: "X-Neblina (R$ 10)", price: 10 },
+            { label: "Duplo Wonka (R$ 15)", price: 15 },
+          ];
+          openDialogue(
+            "Drih lanches",
+            `Bem-vindo, Giovane Wonka! Saldo: R$ ${state.money} | Hambúrgueres na mochila: ${state.burgers}.`,
+            (box) => {
+              menu.forEach((item) => {
+                const buyBtn = document.createElement("button");
+                buyBtn.className = "dlg-btn";
+                buyBtn.type = "button";
+                buyBtn.textContent = `Comprar ${item.label}`;
+                buyBtn.addEventListener("click", () => {
+                  if (state.money >= item.price) {
+                    state.money -= item.price;
+                    state.burgers += 1;
+                    playTone(540, 0.16, "triangle", 0.06);
+                    updateHud();
+                    dlgText.textContent = `Você comprou ${item.label}! Saldo: R$ ${state.money} | Hambúrgueres: ${state.burgers}.`;
+                  } else {
+                    playTone(130, 0.18, "sawtooth", 0.05);
+                    dlgText.textContent = `Saldo insuficiente (R$ ${state.money}) para ${item.label}.`;
+                  }
+                });
+                box.appendChild(buyBtn);
+              });
+            }
+          );
+        } else if (it.kind === "npc") {
+          it.talking = true;
+          state.activeNpc = it;
+          const entry = `${it.name}: ${it.clue}`;
+          if (!state.clues.includes(entry)) state.clues.push(entry);
+          playTone(260, 0.14, "triangle", 0.05);
+          openDialogue(it.name, it.clue);
+        } else if (it.kind === "fuse") {
+          it.done = true;
+          it.mesh.visible = false;
+          state.fuses += 1;
+          playTone(520, 0.16, "triangle", 0.06);
+          updateHud();
+          openDialogue("Item Encontrado", `${it.name} recolhido (${state.fuses}/3).`);
+        } else if (it.kind === "collect") {
+          it.done = true;
+          it.mesh.visible = false;
+          state.collected += 1;
+          state.collectedNames.push(it.name);
+          playTone(620, 0.2, "sine", 0.06);
+          updateHud();
+          openDialogue("Registro Arquivado", `${it.name} adicionado ao diário (${state.collected}/6).`);
+        } else if (it.kind === "fusebox") {
+          if (state.fuseBoxDone) {
+            openDialogue("Caixa de Força", "A energia da praça já está religada.");
+          } else if (state.fuses >= 3) {
+            state.fuseBoxDone = true;
+            state.puzzlesSolved += 1;
+            playTone(440, 0.32, "triangle", 0.07);
+            updateHud();
+            openDialogue("Caixa de Força", "Você encaixou os 3 fusíveis. Os refletores da igreja vibram ao longe.");
+          } else {
+            openDialogue("Caixa de Força", `Faltam fusíveis (${state.fuses}/3). Procure perto da Igreja, do Armazém e do Posto.`);
+          }
+        } else if (it.kind === "safe") {
+          if (state.safeDone) {
+            openDialogue("Cofre da Delegacia", "O cofre está aberto. Dentro há o registro do toque de 03:17.");
+          } else {
+            openDialogue("Cofre da Delegacia", "Digite a combinação de 4 dígitos:", (box) => {
+              const inp = document.createElement("input");
+              inp.id = "safe-input";
+              inp.maxLength = 4;
+              inp.placeholder = "0000";
+              const ok = document.createElement("button");
+              ok.className = "dlg-btn";
+              ok.type = "button";
+              ok.textContent = "Testar";
+              ok.addEventListener("click", () => {
+                if (inp.value.trim() === "0317") {
+                  state.safeDone = true;
+                  state.puzzlesSolved += 1;
+                  playTone(680, 0.35, "sine", 0.07);
+                  updateHud();
+                  openDialogue("Cofre da Delegacia", "Código 0317 aceito! O mecanismo destrancou.");
+                } else {
+                  playTone(130, 0.2, "sawtooth", 0.05);
+                  dlgText.textContent = "Combinação incorreta.";
+                }
+              });
+              box.appendChild(inp);
+              box.appendChild(ok);
+            });
+          }
+        }
+      }
+
+      function startGame() {
+        if (state.started) return;
+        state.started = true;
+        titleScreen.classList.add("hidden");
+        hud.classList.add("active");
+        updateHud();
+        playTone(196, 0.4, "triangle", 0.05);
+      }
+
+      btnStart.addEventListener("click", startGame);
+      btnStart.addEventListener("pointerdown", startGame);
+
+      window.addEventListener("keydown", (e) => {
+        const k = e.key.toLowerCase();
+        if (!state.started && (k === "enter" || k === " ")) {
+          startGame();
+          return;
+        }
+        if (k === "escape") {
+          closeDialogue();
+          journalEl.style.display = "none";
+          return;
+        }
+        if (!state.started) return;
+        if (k === "e" && document.activeElement?.id !== "safe-input") interact();
+        else if (k === "f") flashlight.visible = !flashlight.visible;
+        else if (k === "v") {
+          state.thirdPerson = !state.thirdPerson;
+          updateHud();
+        } else if (k === "j" || k === "tab") {
+          e.preventDefault();
+          toggleJournal();
+        } else {
+          keys.add(k);
+        }
+      });
+
+      window.addEventListener("keyup", (e) => {
+        keys.delete(e.key.toLowerCase());
+      });
+
+      canvas.addEventListener("mousemove", (e) => {
+        if (!state.started || document.pointerLockElement !== canvas) return;
+        player.yaw -= e.movementX * 0.0024;
+        player.pitch = Math.max(-0.65, Math.min(0.65, player.pitch - e.movementY * 0.002));
+      });
+      canvas.addEventListener("click", () => {
+        if (state.started && dlgEl.style.display !== "block" && journalEl.style.display !== "block") {
+          try { canvas.requestPointerLock(); } catch (_) {}
+        }
+      });
+
+      function resolveCollisions(nx, nz) {
+        nx = Math.max(-82, Math.min(82, nx));
+        nz = Math.max(-82, Math.min(82, nz));
+        for (const b of wallBoxes) {
+          const cx = Math.max(b.minX, Math.min(nx, b.maxX));
+          const cz = Math.max(b.minZ, Math.min(nz, b.maxZ));
+          const dx = nx - cx;
+          const dz = nz - cz;
+          const d2 = dx * dx + dz * dz;
+          if (d2 < player.radius * player.radius) {
+            const d = Math.sqrt(d2) || 0.001;
+            const push = player.radius - d;
+            nx += (dx / d) * push;
+            nz += (dz / d) * push;
+          }
+        }
+        for (const npc of npcs) {
+          const dx = nx - npc.pos.x;
+          const dz = nz - npc.pos.z;
+          const minD = player.radius + npc.radius;
+          const d = Math.hypot(dx, dz);
+          if (d < minD) {
+            const safeD = d || 0.001;
+            nx = npc.pos.x + (dx / safeD) * minD;
+            nz = npc.pos.z + (dz / safeD) * minD;
+          }
+        }
+        return [nx, nz];
+      }
+
+      function drawMinimap() {
+        mctx.clearRect(0, 0, 132, 132);
+        const mapCoord = (v) => 66 + v * 1.1;
+        mctx.fillStyle = "#4b5359";
+        for (const b of buildings) {
+          mctx.fillRect(mapCoord(b.x) - 4, mapCoord(b.z) - 4, 8, 8);
+        }
+        mctx.fillStyle = "#c94a3c";
+        mctx.fillRect(mapCoord(stallX) - 3, mapCoord(stallZ) - 3, 6, 6);
+        mctx.fillStyle = "#d9a74a";
+        for (const n of npcs) {
+          mctx.fillRect(mapCoord(n.pos.x) - 2, mapCoord(n.pos.z) - 2, 4, 4);
+        }
+        mctx.fillStyle = "#e8f0f5";
+        mctx.beginPath();
+        mctx.arc(mapCoord(player.pos.x), mapCoord(player.pos.z), 3, 0, Math.PI * 2);
+        mctx.fill();
+      }
+
+      let last = performance.now();
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = Math.min(0.05, (now - last) / 1000);
+        last = now;
+
+        if (state.started && dlgEl.style.display !== "block" && journalEl.style.display !== "block") {
+          if (keys.has("arrowleft")) player.yaw += 1.9 * dt;
+          if (keys.has("arrowright")) player.yaw -= 1.9 * dt;
+
+          const speed = keys.has("shift") ? 8.2 : 4.8;
+          const fwdX = -Math.sin(player.yaw);
+          const fwdZ = -Math.cos(player.yaw);
+          const rightX = Math.cos(player.yaw);
+          const rightZ = -Math.sin(player.yaw);
+
+          let mx = 0;
+          let mz = 0;
+          if (keys.has("w") || keys.has("arrowup")) { mx += fwdX; mz += fwdZ; }
+          if (keys.has("s") || keys.has("arrowdown")) { mx -= fwdX; mz -= fwdZ; }
+          if (keys.has("d")) { mx += rightX; mz += rightZ; }
+          if (keys.has("a")) { mx -= rightX; mz -= rightZ; }
+
+          const len = Math.hypot(mx, mz);
+          if (len > 0) {
+            const [nx, nz] = resolveCollisions(
+              player.pos.x + (mx / len) * speed * dt,
+              player.pos.z + (mz / len) * speed * dt
+            );
+            player.pos.x = nx;
+            player.pos.z = nz;
+          }
+        }
+
+        const groundY = terrainHeight(player.pos.x, player.pos.z);
+        player.pos.y = groundY + 1.65;
+
+        playerGroup.visible = state.thirdPerson;
+        playerGroup.position.set(player.pos.x, groundY, player.pos.z);
+        playerGroup.rotation.y = player.yaw + Math.PI;
+
+        for (const d of doors) {
+          const target = d.open ? -Math.PI * 0.56 : 0;
+          d.angle += (target - d.angle) * Math.min(1, dt * 7);
+          d.pivot.rotation.y = d.angle;
+        }
+
+        for (const npc of npcs) {
+          if (npc.talking) {
+            npc.group.rotation.y = Math.atan2(player.pos.x - npc.pos.x, player.pos.z - npc.pos.z);
+            continue;
+          }
+          if (npc.resumeTimer > 0) {
+            npc.resumeTimer -= dt;
+            continue;
+          }
+          const [tx, tz] = npc.patrol[npc.wp];
+          const dx = tx - npc.pos.x;
+          const dz = tz - npc.pos.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist < 0.45) {
+            npc.wp = (npc.wp + 1) % npc.patrol.length;
+          } else {
+            npc.pos.x += (dx / dist) * 1.35 * dt;
+            npc.pos.z += (dz / dist) * 1.35 * dt;
+            npc.pos.y = terrainHeight(npc.pos.x, npc.pos.z);
+            npc.group.rotation.y = Math.atan2(dx, dz);
+          }
+        }
+
+        if (state.thirdPerson) {
+          camera.position.set(
+            player.pos.x + Math.sin(player.yaw) * 4.2,
+            player.pos.y + 1.35,
+            player.pos.z + Math.cos(player.yaw) * 4.2
+          );
+          camera.lookAt(player.pos.x, player.pos.y + 0.15, player.pos.z);
+        } else {
+          camera.position.copy(player.pos);
+          camera.rotation.order = "YXZ";
+          camera.rotation.y = player.yaw;
+          camera.rotation.x = player.pitch;
+        }
+
+        flashlight.position.copy(player.pos);
+        flashlight.target.position.set(
+          player.pos.x - Math.sin(player.yaw) * 8,
+          player.pos.y + Math.sin(player.pitch) * 6,
+          player.pos.z - Math.cos(player.yaw) * 8
+        );
+
+        const near = state.started && dlgEl.style.display !== "block" ? findNearest() : null;
+        if (near) {
+          promptEl.style.display = "block";
+          promptEl.textContent = `[E] ${near.label}`;
+        } else {
+          promptEl.style.display = "none";
+        }
+
+        if (state.started) drawMinimap();
+        renderer.render(scene, camera);
+      }
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>
